@@ -1,0 +1,109 @@
+diff --git a/lawnchair/res/values-es/strings.xml b/lawnchair/res/values-es/strings.xml
+index c25ff77..386cd0b 100644
+--- a/lawnchair/res/values-es/strings.xml
++++ b/lawnchair/res/values-es/strings.xml
+@@ -17,4 +17,6 @@
+ <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+     <string name="generic_smartspace_concatenated_desc">%1$s, %2$s</string>
+     <string name="accessibility_smartspace_page">Página %1$d de %2$d</string>
++    <string name="icon_ring_label">Aro en los iconos</string>
++    <string name="icon_ring_description">Dibuja un aro fino alrededor de cada icono</string>
+ </resources>
+diff --git a/lawnchair/res/values/strings.xml b/lawnchair/res/values/strings.xml
+index 274ecfb..f39a457 100644
+--- a/lawnchair/res/values/strings.xml
++++ b/lawnchair/res/values/strings.xml
+@@ -339,6 +339,8 @@
+     <string name="transparent_background_icons_label">Transparent icon backgrounds</string>
+ 
+     <string name="auto_adaptive_icons_label">Auto-adaptive icons</string>
++    <string name="icon_ring_label">Icon ring</string>
++    <string name="icon_ring_description">Draw a thin ring around every icon</string>
+     <string name="shadow_bg_icons_label">Show shadow behind icons</string>
+     <string name="background_lightness_label">Background lightness</string>
+     <string name="adaptive_icon_background_description">Use 100% background lightness for white</string>
+diff --git a/lawnchair/src/app/lawnchair/icons/LawnchairThemeManager.kt b/lawnchair/src/app/lawnchair/icons/LawnchairThemeManager.kt
+index 9383197..aced8ed 100644
+--- a/lawnchair/src/app/lawnchair/icons/LawnchairThemeManager.kt
++++ b/lawnchair/src/app/lawnchair/icons/LawnchairThemeManager.kt
+@@ -51,6 +51,7 @@ constructor(
+         prefs1.wrapAdaptiveIcons,
+         prefs1.transparentIconBackground,
+         prefs1.shadowBGIcons,
++        prefs1.iconRing,
+         prefs1.coloredBackgroundLightness,
+         prefs1.forceIconMonochrome,
+         prefs1.prioritizeThemedIconSource,
+diff --git a/lawnchair/src/app/lawnchair/preferences/PreferenceManager.kt b/lawnchair/src/app/lawnchair/preferences/PreferenceManager.kt
+index b55a191..6cb8c16 100644
+--- a/lawnchair/src/app/lawnchair/preferences/PreferenceManager.kt
++++ b/lawnchair/src/app/lawnchair/preferences/PreferenceManager.kt
+@@ -85,6 +85,7 @@ class PreferenceManager @Inject constructor(
+     val wrapAdaptiveIcons = BoolPref("prefs_wrapAdaptive", true)
+     val transparentIconBackground = BoolPref("prefs_transparentIconBackground", false)
+     val shadowBGIcons = BoolPref("pref_shadowBGIcons", true)
++    val iconRing = BoolPref("pref_iconRing", false)
+     val addIconToHome = BoolPref("pref_add_icon_to_home", true)
+ 
+     private val isPhone: Boolean get() = deviceType == InvariantDeviceProfile.TYPE_PHONE
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/ThemedIconsPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/ThemedIconsPreferences.kt
+index d0f655b..db1e964 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/ThemedIconsPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/ThemedIconsPreferences.kt
+@@ -244,21 +244,26 @@ fun ThemedIconsPreferences(
+                             }
+                         }
+                     }
+-
+-                    PreferenceGroup(heading = stringResource(id = R.string.style)) {
+-                        SwitchPreference(
+-                            adapter = forceMonochromeAdapter,
+-                            label = stringResource(id = R.string.enforce_themed_icons_title),
+-                            description = stringResource(id = R.string.enforce_themed_icons_description),
+-                        )
+-                        SwitchPreference(
+-                            adapter = prefs.transparentIconBackground.getAdapter(),
+-                            label = stringResource(id = R.string.transparent_background_icons_label),
+-                        )
+-                    }
+                 }
+             }
+         }
++
++        PreferenceGroup(heading = stringResource(id = R.string.style)) {
++            SwitchPreference(
++                adapter = forceMonochromeAdapter,
++                label = stringResource(id = R.string.enforce_themed_icons_title),
++                description = stringResource(id = R.string.enforce_themed_icons_description),
++            )
++            SwitchPreference(
++                adapter = prefs.transparentIconBackground.getAdapter(),
++                label = stringResource(id = R.string.transparent_background_icons_label),
++            )
++            SwitchPreference(
++                adapter = prefs.iconRing.getAdapter(),
++                label = stringResource(id = R.string.icon_ring_label),
++                description = stringResource(id = R.string.icon_ring_description),
++            )
++        }
+     }
+ }
+ 
+--- a/src/com/android/launcher3/icons/LauncherIcons.kt
++++ b/src/com/android/launcher3/icons/LauncherIcons.kt
+@@ -25,6 +25,7 @@
+ import android.graphics.drawable.AdaptiveIconDrawable
+ import android.graphics.drawable.Drawable
+ import android.os.UserHandle
++import app.lawnchair.preferences.PreferenceManager
+ import com.android.launcher3.Flags
+ import com.android.launcher3.InvariantDeviceProfile
+ import com.android.launcher3.dagger.ApplicationContext
+@@ -79,6 +80,7 @@
+     ): Bitmap {
+         val base = super.createIconBitmap(icon, scale, bitmapGenerationMode)
+         if (icon == null || bitmapGenerationMode == MODE_ALPHA) return base
++        if (!PreferenceManager.getInstance(mContext).iconRing.get()) return base
+         return addRing(base)
+     }
+ 
