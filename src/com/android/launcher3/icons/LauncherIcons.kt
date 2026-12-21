@@ -16,9 +16,14 @@
 package com.android.launcher3.icons
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
 import android.os.UserHandle
 import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
@@ -67,6 +72,45 @@ internal constructor(
         return themeManager.iconShape.getPath(iconBounds)
     }
 
+    override fun createIconBitmap(
+        icon: Drawable?,
+        scale: Float,
+        bitmapGenerationMode: Int,
+    ): Bitmap {
+        val base = super.createIconBitmap(icon, scale, bitmapGenerationMode)
+        if (icon == null || bitmapGenerationMode == MODE_ALPHA) return base
+        return addRing(base)
+    }
+
+    /** Draws a thin ring around the icon, with a small gap, like the Play Store icon style. */
+    private fun addRing(base: Bitmap): Bitmap {
+        val size = base.width
+        val c = size / 2f
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+
+        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = size * RING_WIDTH
+            color = RING_COLOR
+        }
+        canvas.drawCircle(c, c, size * RING_RADIUS, ringPaint)
+
+        val src = if (base.config == Bitmap.Config.HARDWARE) {
+            base.copy(Bitmap.Config.ARGB_8888, false)
+        } else {
+            base
+        }
+        val half = size * ICON_SCALE / 2f
+        canvas.drawBitmap(
+            src,
+            null,
+            RectF(c - half, c - half, c + half, c + half),
+            Paint(Paint.FILTER_BITMAP_FLAG),
+        )
+        return out
+    }
+
     override fun close() {
         recycle()
     }
@@ -88,6 +132,11 @@ internal constructor(
     }
 
     companion object {
+        private const val RING_WIDTH = 0.025f // grosor del aro
+        private const val RING_RADIUS = 0.47f // radio del aro
+        private const val ICON_SCALE = 0.80f // tamaño del icono dentro del aro
+        private const val RING_COLOR = 0xFFE6E6E6.toInt() // color del aro
+
 
         /**
          * Return a new LauncherIcons instance from the global pool. Allows us to avoid allocating
